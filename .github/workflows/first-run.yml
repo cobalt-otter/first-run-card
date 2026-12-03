@@ -36,6 +36,8 @@ jobs:
       - name: Install pinned Chromium
         run: npm run browser:install
       - name: Measure the documented demo action
+        env:
+          DEBUG: ${{ runner.os == 'Linux' && 'pw:browser' || '' }}
         if: ${{ !cancelled() }}
         run: node bin/first-run-card.mjs run demo-pass --out results/measured
       - name: Save receipt
