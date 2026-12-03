@@ -8,6 +8,7 @@ function receipt(overrides = {}) {
   return {
     schemaVersion: 1,
     recipeId: 'offline-static',
+    recipeRevision: 'a'.repeat(64),
     platform: 'linux',
     architecture: 'x64',
     runtime: 'Node.js v22.14.0',

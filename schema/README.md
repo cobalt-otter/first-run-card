@@ -8,8 +8,9 @@
 | --- | --- |
 | `schemaVersion` | Integer `1`. |
 | `recipeId` | Stable identifier in lowercase letters and digits, with dots or hyphens between segments. |
+| `recipeRevision` | SHA-256 fingerprint of the validated recipe manifest, reviewed runner code, and pinned Playwright dependency. A known revision is 64 lowercase hexadecimal characters. Use `null` when review cannot establish it. Legacy receipts may omit the field. |
 | `platform` | `darwin` (macOS), `linux` (Linux), or `win32` (Windows). |
-| `architecture`, `runtime`, `browser` | Actual process architecture, runtime/version, and browser/version. Use `null` for an unrecorded browser. |
+| `architecture`, `runtime`, `browser` | Actual process architecture, runtime version, and measured browser version. Browser versions from the reviewed recipes are recorded as `Chromium` followed by a dotted version number. Use `null` when the browser version is unrecorded. |
 | `startedAt` | UTC datetime with milliseconds, e.g. `2026-12-03T02:50:00.000Z`. |
 | `status` | `passed`, `failed`, `skipped`, or `unverified`. |
 | `stages` | The four stages below in order. |
@@ -24,10 +25,10 @@ Every stage has an `id`, `status`, `durationMs`, `step`, and `detail`. Duration 
 3. `ready` confirms the interface is reachable and ready for the first action.
 4. `action` completes the documented task and checks its outcome. For an export recipe this includes verifying the downloaded file.
 
-A receipt passes when all four stages pass. Otherwise the first non-passing stage sets the receipt's status, and all subsequent stages have status `skipped` and duration `0`. `failed` means the stage was attempted and failed, `skipped` means execution was deliberately omitted, and `unverified` means the stage outcome could not be established.
+The receipt's recorded status is `passed` when all four stages pass. Otherwise the first non-passing stage sets the receipt's status, and all subsequent stages have status `skipped` and duration `0`. `failed` means the stage was attempted and failed, `skipped` means execution was deliberately omitted, and `unverified` means the stage outcome could not be established.
 
 ## Combined card
 
-The card has `schemaVersion`, `recipeId`, `status`, and `platforms`. Each platform row has `platform`, `status`, and `receipt`. Its receipt and status come from the supplied run on that platform. A missing receipt produces `status: "unverified"` and `receipt: null`. The report orders rows by the expected platform list, which defaults to macOS, Linux, then Windows.
+The card has `schemaVersion`, `recipeId`, `status`, and `platforms`. Each platform row has `platform`, `status`, and `receipt`. The row retains the supplied receipt and reports the assessed status. A missing receipt has `status` set to `unverified` and `receipt` set to `null`. A claimed pass with missing revision or Chromium version evidence also gets an `unverified` row, with the original evidence retained in `receipt`. A local run can verify the action with `evidenceUrl` set to `null`. The default platform order is macOS, Linux, then Windows.
 
-Combine at least one receipt for one recipe. Supply a single receipt per expected platform. The overall result uses precedence `failed`, `unverified`, `skipped`, `passed`. A failed platform therefore remains visible even when another platform's receipt is missing.
+Combine at least one receipt for one recipe and supply at most one receipt per platform. Conflicting known recipe revisions cause an input error. The overall result uses precedence `failed`, `unverified`, `skipped`, `passed`. A failed platform therefore remains visible even when another platform's evidence is missing.

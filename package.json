@@ -1,6 +1,6 @@
 {
   "name": "first-run-card",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Turn a documented first action into an offline evidence card.",
   "license": "MIT",
@@ -25,7 +25,7 @@
   "scripts": {
     "browser:install": "node scripts/install-browser.mjs",
     "start": "node bin/first-run-card.mjs",
-    "test": "node --test test/adapter.test.mjs test/cli.test.mjs test/report.test.mjs",
+    "test": "node --test test/adapter.test.mjs test/cli.test.mjs test/report.test.mjs test/receipt-integrity.test.mjs",
     "test:cli": "node --test test/cli.test.mjs"
   },
   "dependencies": {

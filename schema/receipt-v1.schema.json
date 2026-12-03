@@ -25,6 +25,11 @@
     "recipeId": {
       "$ref": "#/$defs/recipeId"
     },
+    "recipeRevision": {
+      "type": ["string", "null"],
+      "pattern": "^[a-f0-9]{64}(?![\\s\\S])",
+      "description": "SHA-256 fingerprint of the reviewed recipe and runner. Null means the revision could not be established. Legacy receipts can omit this field."
+    },
     "platform": {
       "$ref": "#/$defs/platform"
     },
@@ -48,7 +53,7 @@
           "type": "null"
         }
       ],
-      "description": "Browser and version captured from the actual execution environment, or null when unrecorded."
+      "description": "Browser and version captured from the actual execution environment, or null when unrecorded. A verified pass requires a recorded Chromium version."
     },
     "startedAt": {
       "type": "string",

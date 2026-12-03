@@ -16,9 +16,13 @@ With a source checkout, use node bin/first-run-card.mjs in place of first-run-ca
 Inspect a recipe with show before running it. The demo uses only bundled synthetic
 data. Browser installation needs a network connection. Prepared runs work offline.
 
-run writes receipt.json, card.json, card.html and card.md. combine accepts one
-receipt per OS for the same recipe and writes the three card formats. Without
---out, each invocation creates a new directory inside results/.
+run writes receipt.json, card.json, card.html and card.md. Its exit code reports
+the local result. The card also shows coverage for macOS, Linux and Windows.
+
+combine takes one receipt per OS for the same recipe revision and writes the
+three card formats. A passing row needs a recipe fingerprint and a recorded
+Chromium version. Missing evidence appears as Unverified. Omit --out to create
+a new directory inside results/.
 
 Exit codes   0 passed   1 workflow failed   2 input/setup error   3 incomplete
 `;
@@ -60,7 +64,7 @@ async function writeBundle(out, name, build) {
   }
   const created = [];
   try {
-    const { files, status } = await build();
+    const { files, status, missing } = await build();
     for (const [name, contents] of Object.entries(files)) {
       const file = join(target, name);
       const handle = await open(file, 'wx');
@@ -69,6 +73,7 @@ async function writeBundle(out, name, build) {
       finally { await handle.close(); }
     }
     console.log(status.toUpperCase() + '  ' + name + '\n' + join(target, 'card.html'));
+    if (missing.length) console.log('Missing OS receipts: ' + missing.join(', ') + '.');
     return { passed: 0, failed: 1, skipped: 3, unverified: 3 }[status];
   } catch (error) {
     await Promise.allSettled(created.map(file => unlink(file)));
@@ -126,10 +131,14 @@ async function main([command, ...args]) {
     const files = { 'card.json': encode(card), 'card.html': renderHtml(card), 'card.md': renderMarkdown(card) };
     if (command === 'run') {
       files['receipt.json'] = encode(receipts[0]);
-      const failure = receipts[0].stages.find(stage => stage.status === 'failed');
-      if (failure) console.error(failure.step + ' — ' + failure.detail);
+      const stopped = receipts[0].stages.find(stage => stage.status !== 'passed');
+      if (stopped) console.error(stopped.step + ' — ' + stopped.detail);
     }
-    return { files, status: command === 'run' ? receipts[0].status : card.status };
+    const status = command === 'run'
+      ? card.platforms.find(row => row.platform === receipts[0].platform).status
+      : card.status;
+    const missing = card.platforms.filter(row => row.receipt === null).map(row => row.platform);
+    return { files, status, missing };
   });
 }
 

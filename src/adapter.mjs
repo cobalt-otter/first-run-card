@@ -67,6 +67,7 @@ const caveats = [
 ];
 
 class RecipeFailure extends Error {}
+class RecipeUnverified extends Error {}
 class StageTimeout extends Error {}
 
 export function listRecipes() {
@@ -106,10 +107,20 @@ function isPinnedFile(value, file) {
     && typeof value.sha256 === "string" && /^[a-f0-9]{64}$/.test(value.sha256);
 }
 
+async function recipeRevision(manifestDigest, playwrightVersion, isSubmitCheck, signal) {
+  const sources = [import.meta.url, "./dependencies.mjs"];
+  if (isSubmitCheck) sources.push("./submitcheck.mjs");
+
+  const digests = await Promise.all(sources.map(async (source) =>
+    sha256(await readSmallFile(new URL(source, import.meta.url), signal))
+  ));
+  return sha256(JSON.stringify(["first-run-card-recipe-v1", manifestDigest, playwrightVersion, ...digests]));
+}
+
 async function loadRecipe(id, signal) {
   if (id === submitCheckId) {
     const { submitcheck } = await waitWithSignal(import("./submitcheck.mjs"), signal);
-    const { assets, entrypoint, artifact, stages } = submitcheck;
+    const { manifestDigest, assets, entrypoint, artifact, stages } = submitcheck;
     const assetName = /^submitcheck-v0\.1\/[A-Za-z0-9-]+\.(?:html|css|js|json)$/;
     if (!isDeepStrictEqual(stages, submitCheckReviewPlan)
       || !Array.isArray(assets) || !assets.every((asset) => assetName.test(asset?.file) && isPinnedFile(asset, asset.file))
@@ -117,11 +128,12 @@ async function loadRecipe(id, signal) {
       || !isPinnedFile(artifact, "rules-template.json")) {
       throw new Error("Invalid SubmitCheck recipe");
     }
-    return { assets, entrypoint, artifact, ready: submitcheck.ready, action: submitcheck.action };
+    return { manifestDigest, assets, entrypoint, artifact, ready: submitcheck.ready, action: submitcheck.action };
   }
 
   const path = new URL("../recipes/" + id + ".json", import.meta.url);
-  const recipe = JSON.parse(await readSmallFile(path, signal));
+  const bytes = await readSmallFile(path, signal);
+  const recipe = JSON.parse(bytes);
   if (recipe?.schemaVersion !== 1 || recipe.id !== id || recipe.scenario !== recipes.get(id)
     || Object.keys(recipe).length !== 7 || !isDeepStrictEqual(recipe.stages, demoReviewPlan)
     || !isPinnedFile(recipe.fixture, fixtureFile) || !isPinnedFile(recipe.input, datasetFile)
@@ -129,6 +141,7 @@ async function loadRecipe(id, signal) {
     throw new Error("Invalid built-in recipe");
   }
   return {
+    manifestDigest: sha256(bytes),
     scenario: recipe.scenario,
     assets: [recipe.fixture, recipe.input],
     entrypoint: fixtureFile,
@@ -136,12 +149,12 @@ async function loadRecipe(id, signal) {
   };
 }
 
-async function loadPlaywright(signal) {
+async function loadPlaywright(version, signal) {
   if (!["darwin", "linux", "win32"].includes(process.platform)) {
     throw new RecipeFailure("The built-in demos support Windows, macOS, and Linux.");
   }
 
-  const { playwright, core } = await waitWithSignal(findPinnedPlaywright(signal), signal);
+  const { playwright, core } = await waitWithSignal(findPinnedPlaywright(signal, version), signal);
   const setHermeticDefault = process.env.PLAYWRIGHT_BROWSERS_PATH === undefined;
   if (setHermeticDefault) {
     process.env.PLAYWRIGHT_BROWSERS_PATH = "0";
@@ -220,9 +233,9 @@ async function executeStage(stage, operations, passedDetail) {
       remaining();
     }
   } catch (error) {
-    status = "failed";
+    status = error instanceof RecipeUnverified ? "unverified" : "failed";
     const fallback = stepDetails[step][1];
-    if (error instanceof RecipeFailure) {
+    if (error instanceof RecipeFailure || error instanceof RecipeUnverified) {
       detail = error.message;
     } else if (error instanceof StageTimeout || error?.name === "TimeoutError" || controller.signal.aborted) {
       detail = "The stage reached its " + stage.timeoutMs + " ms timeout. " + fallback;
@@ -256,6 +269,7 @@ export async function runRecipe(recipeId, {
   const receipt = {
     schemaVersion: 1,
     recipeId,
+    recipeRevision: null,
     platform: process.platform,
     architecture: process.arch,
     runtime: process.version,
@@ -276,6 +290,7 @@ export async function runRecipe(recipeId, {
   const passedDetails = isSubmitCheck ? submitCheckPassedDetails : demoPassedDetails;
   const pinnedAssets = [];
   let recipe;
+  let playwrightVersion;
   let installation;
   let executablePath;
   let workspace;
@@ -287,9 +302,15 @@ export async function runRecipe(recipeId, {
   const operations = {
     "review-recipe": async ({ signal }) => {
       recipe = await loadRecipe(recipeId, signal);
+      const manifest = JSON.parse(await readSmallFile(new URL("../package.json", import.meta.url), signal));
+      playwrightVersion = manifest.dependencies?.playwright;
+      if (typeof playwrightVersion !== "string" || !playwrightVersion) {
+        throw new Error("Missing Playwright pin");
+      }
+      receipt.recipeRevision = await recipeRevision(recipe.manifestDigest, playwrightVersion, isSubmitCheck, signal);
     },
     "discover-playwright": async ({ signal }) => {
-      installation = await loadPlaywright(signal);
+      installation = await loadPlaywright(playwrightVersion, signal);
     },
     "locate-chromium": async ({ signal }) => {
       executablePath = await locateChromium(installation, signal);
@@ -348,7 +369,7 @@ export async function runRecipe(recipeId, {
       });
       const version = context.browser()?.version();
       if (typeof version !== "string" || !/^\d+(?:\.\d+){1,3}$/.test(version)) {
-        throw new RecipeFailure("Chromium opened, but the browser version could not be identified.");
+        throw new RecipeUnverified("Chromium opened, but the browser version could not be identified.");
       }
       receipt.browser = "Chromium " + version;
     },
@@ -407,13 +428,13 @@ export async function runRecipe(recipeId, {
 
   try {
     for (const stage of reviewPlan) {
-      if (receipt.status === "failed") {
+      if (receipt.status !== "passed") {
         receipt.stages.push({
           id: stage.id,
           status: "skipped",
           durationMs: 0,
           step: stepDetails[stage.steps[0]][0],
-          detail: "An earlier stage failed.",
+          detail: receipt.status === "failed" ? "An earlier stage failed." : "An earlier stage remains unverified.",
         });
       } else {
         const result = await executeStage(stage, operations, passedDetails[stage.id]);

@@ -17,7 +17,7 @@ function invoke(args, cwd = root) {
 
 test('help, version, and recipe inspection work through the public executable', () => {
   assert.match(invoke(['--help']).stdout, /first-run-card combine/);
-  assert.equal(invoke(['--version']).stdout.trim(), '1.0.0');
+  assert.equal(invoke(['--version']).stdout.trim(), '1.0.1');
   assert.match(invoke(['recipes']).stdout, /demo-pass/);
   const show = invoke(['show', 'demo-pass']);
   assert.equal(show.status, 0, show.stderr);
@@ -40,6 +40,7 @@ test('CLI writes honest real-browser cards, combines receipts and preserves exis
   assert.equal(receipt.platform, process.platform);
   assert.equal(receipt.status, 'passed');
   assert.equal(receipt.evidenceUrl, null);
+  assert.match(receipt.recipeRevision, /^[a-f0-9]{64}$/);
   const failure = invoke(['run', 'demo-fail', '--out', 'fail'], cwd);
   assert.equal(failure.status, 1, failure.stderr);
   assert.match(failure.stderr, /Click Export report/);
@@ -56,4 +57,21 @@ test('CLI writes honest real-browser cards, combines receipts and preserves exis
   assert.equal(invoke(['combine', 'pass/receipt.json', '--out', 'partial'], cwd).status, 2);
   assert.equal(readFileSync(sentinel,'utf8'), 'existing');
   assert.equal(invoke(['combine', 'pass/receipt.json', 'fail/receipt.json', '--out', 'mixed'], cwd).status, 2);
+
+  // Synthetic variants exercise the importer without claiming another OS was measured.
+  const otherPlatform = process.platform === 'linux' ? 'win32' : 'linux';
+  const previous = { ...failed, recipeId: receipt.recipeId, platform: otherPlatform };
+  assert.notEqual(previous.recipeRevision, receipt.recipeRevision);
+  writeFileSync(join(cwd, 'previous.json'), JSON.stringify(previous));
+  const mismatch = invoke(['combine', 'pass/receipt.json', 'previous.json', '--out', 'mismatch'], cwd);
+  assert.equal(mismatch.status, 2, mismatch.stdout + mismatch.stderr);
+  assert.match(mismatch.stderr, /revision/i);
+
+  const incomplete = { ...receipt, browser: null };
+  writeFileSync(join(cwd, 'incomplete.json'), JSON.stringify(incomplete));
+  assert.equal(invoke(['combine', 'incomplete.json', '--out', 'incomplete'], cwd).status, 3);
+  const imported = JSON.parse(readFileSync(join(cwd, 'incomplete', 'card.json')));
+  const localRow = imported.platforms.find(row => row.platform === process.platform);
+  assert.equal(localRow.status, 'unverified');
+  assert.equal(localRow.receipt.status, 'passed');
 });

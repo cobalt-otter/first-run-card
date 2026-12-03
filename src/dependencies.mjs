@@ -24,12 +24,12 @@ async function pinnedPackage(name, roots, version, signal) {
   throw new Error(restore);
 }
 
-export async function findPinnedPlaywright(signal) {
+export async function findPinnedPlaywright(signal, version) {
   const roots = [join(ownRoot, 'node_modules')];
   const container = dirname(ownRoot);
   if (basename(container) === 'node_modules') roots.push(container);
-  const { dependencies } = JSON.parse(await readFile(ownManifest, { encoding: 'utf8', signal }));
-  const playwright = await pinnedPackage('playwright', roots, dependencies.playwright, signal);
-  const core = await pinnedPackage('playwright-core', [join(playwright, 'node_modules'), ...roots], dependencies.playwright, signal);
+  const pinnedVersion = version ?? JSON.parse(await readFile(ownManifest, { encoding: 'utf8', signal })).dependencies.playwright;
+  const playwright = await pinnedPackage('playwright', roots, pinnedVersion, signal);
+  const core = await pinnedPackage('playwright-core', [join(playwright, 'node_modules'), ...roots], pinnedVersion, signal);
   return { playwright, core };
 }

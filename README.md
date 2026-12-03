@@ -16,7 +16,7 @@ node bin/first-run-card.mjs show demo-pass
 node bin/first-run-card.mjs run demo-pass --out results/first
 ```
 
-Open **results/first/card.html** directly in a browser. It contains the stage results, elapsed times, OS, runtime and browser, prerequisites, and evidence availability. Read **card.md** for the same information in text, **receipt.json** for the measurement from this machine, or **card.json** for the matrix. Each run reserves a new output directory. Omit `--out` to generate a unique one.
+Open **results/first/card.html** in a browser. Check your OS row for the stage results and the measured Chromium version. A successful `run` exits 0 based on the local row. The same card shows **Unverified** for the other two OSes. Read **card.md** for the text report, **receipt.json** for the run's measurements, or **card.json** for the matrix. Use a new `--out` directory each time, or omit it to generate a unique one.
 
 ### Reviewed actions
 
@@ -29,6 +29,11 @@ Open **results/first/card.html** directly in a browser. It contains the stage re
 ```sh
 node bin/first-run-card.mjs show demo-fail
 node bin/first-run-card.mjs run demo-fail --out results/negative
+```
+
+The controlled failure still writes the receipt and reports. Open **results/negative/card.html** and look for the failed **First useful action** stage after **App readiness** passes.
+
+```sh
 node bin/first-run-card.mjs show submitcheck-v0.1
 node bin/first-run-card.mjs run submitcheck-v0.1 --out results/submitcheck
 ```
@@ -39,20 +44,28 @@ The SubmitCheck fixture contains an unmodified MIT-licensed static snapshot. Eac
 
 The [GitHub Actions workflow](.github/workflows/first-run.yml) runs the same demo on three native runners with Node.js 24 and pinned Chromium. It uploads one receipt per OS. The combine job validates them, publishes a job summary, and uploads **first-run-card**, a ZIP containing HTML, Markdown and JSON. A CI-generated receipt links to its workflow run. Download the card before the artifact’s 30-day retention period expires.
 
-To combine downloaded receipts locally, extract each artifact into its own named folder. Use receipts for the same recipe and source revision, with one receipt per OS.
+To combine downloaded receipts locally, extract each artifact into its own named folder. Use one receipt per OS with the same `recipeId` and `recipeRevision`. For CI artifacts, download all three from one workflow run. FirstRun Card derives `recipeRevision` from the reviewed manifest, runner code and pinned Playwright dependency. The manifest pins the fixture, any input files and the expected output digest.
 
 ```sh
 node bin/first-run-card.mjs combine receipt-darwin/receipt.json receipt-linux/receipt.json receipt-win32/receipt.json --out results/matrix
 ```
 
-A partial set still produces a card. Each missing OS appears as **Unverified**. A locally measured pass with two missing OS receipts produces a passed local receipt and an unverified aggregate. The checkout includes real [positive](examples/macos/demo-pass/card.md), [negative](examples/macos/demo-fail/card.md) and [SubmitCheck](examples/macos/submitcheck-v0.1/card.md) Mac results.
+A partial set still produces a card. A missing OS receipt or a claimed pass without a recorded revision or Chromium version appears as **Unverified**. Open the affected OS row for details, then rerun the recipe there using the same reviewed checkout. A recorded failure remains visible even when other rows lack evidence. A local receipt can verify the action with no CI link.
+
+Try the partial matrix with the receipt from your first local run. The command writes a card and exits 3 while the other OS receipts are missing.
+
+```sh
+node bin/first-run-card.mjs combine results/first/receipt.json --out results/partial
+```
+
+The v1.0.0 examples show historical macOS measurements. Generate fresh receipts for the current recipe revision. [Positive example](examples/macos/demo-pass/card.md) · [Negative example](examples/macos/demo-fail/card.md) · [SubmitCheck example](examples/macos/submitcheck-v0.1/card.md)
 
 | Exit | Meaning |
 | --- | --- |
-| 0 | The requested local run passed, or every expected combined row passed |
+| 0 | The local row passed, or every expected combined row passed |
 | 1 | A measured action or prerequisite failed. Inspect the card’s step and detail |
-| 2 | Usage, input, or output error. The CLI prints a recovery hint |
-| 3 | The combined card has skipped or unverified coverage and no failure |
+| 2 | Usage, input, or output error, including conflicting recipe revisions. The CLI prints a recovery hint |
+| 3 | The local row or combined result is skipped or unverified |
 
 ## What each measurement covers
 
@@ -63,7 +76,7 @@ A partial set still produces a card. Each missing OS appears as **Unverified**. 
 
 The checked-in recipes name fixed operations, files and digests. The adapter accepts a built-in recipe ID. Playwright drives the actual browser. Recipe steps run without a command shell, remote URLs, or README interpretation. Profiles and downloads live in a temporary run directory under `.first-run/work/` and are cleaned up when the run ends. Linux also creates a private, short directory under `/tmp` for Chromium runtime files and Unix sockets and removes it at the end. Timeouts bound browser operations and abortable reads. Filesystem writes are allowed to settle before cleanup. CI also sets an outer job timeout.
 
-The preparation measurement starts with installed prerequisites. Cold package downloads, browser installation time, OS page-cache eviction, other browser engines, assistive technology, and physical-device behavior have separate verification requirements. Hand-supplied receipts describe their producer’s observations. A supplied evidence link is a pointer to consult, not a signature.
+The preparation measurement starts with installed prerequisites. Cold package downloads, browser installation time, OS page-cache eviction, other browser engines, assistive technology, and physical-device behavior have separate verification requirements. Hand-supplied receipts describe their producer’s observations. A CI link points to the workflow run where you can check the evidence.
 
 ## Typical job and startup
 
@@ -80,6 +93,8 @@ node bin/first-run-card.mjs --help
 - **Chromium could not start on Linux** — use a supported environment with Chromium's shared libraries installed. The setup command downloads the pinned browser into the project. [Playwright system dependencies](https://playwright.dev/docs/browsers#install-system-dependencies)
 - **Pin or recipe mismatch** — restore the corresponding fixture and manifest from the same reviewed commit. Read the recorded step before rerunning.
 - **Output directory exists** — choose a new `--out` path or omit it.
-- **Missing matrix row** — inspect the linked CI job and its receipt artifact. A runner setup failure can occur before any receipt is generated.
+- **Missing matrix row** — inspect the workflow's Measure job and its receipt artifact. Rerun that OS if setup ended before the artifact was created.
+- **Different recipe revisions** — compare `recipeRevision` in the receipts and gather a set from one CI run or a matching checkout. Keep each reviewed recipe in its own matrix.
+- **Unrecorded revision or browser** — run the recipe again on the affected OS. Open the fresh card and check the Chromium version and revision before replacing the older receipt.
 
 MIT. See the [project license](LICENSE) and [third-party notices](THIRD-PARTY-NOTICES.md).

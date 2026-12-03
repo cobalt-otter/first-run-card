@@ -45,7 +45,8 @@
           "$ref": "receipt-v1.schema.json#/$defs/platform"
         },
         "status": {
-          "$ref": "receipt-v1.schema.json#/$defs/status"
+          "$ref": "receipt-v1.schema.json#/$defs/status",
+          "description": "Assessed platform result. A claimed pass with an unrecorded recipe revision or Chromium version is unverified."
         },
         "receipt": {
           "anyOf": [

@@ -27,6 +27,8 @@ const receiptFields = [
   'startedAt', 'status', 'stages', 'prerequisites', 'caveats', 'evidenceUrl',
 ];
 const stageFields = ['id', 'status', 'durationMs', 'step', 'detail'];
+const recipeRevisionPattern = /^[a-f0-9]{64}(?![\s\S])/;
+const chromiumVersionPattern = /^Chromium \d+(?:\.\d+){1,3}(?![\s\S])/;
 const controlCharacters = /[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/u;
 const recipeIdPattern = /^[a-z0-9]+(?:[.-][a-z0-9]+)*(?![\s\S])/;
 const utcTimestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -36,7 +38,7 @@ function requireField(condition, path, expectation) {
   if (!condition) throw new Error(`Invalid receipt ${path}: ${expectation}.`);
 }
 
-function requireRecord(value, path, fields) {
+function requireRecord(value, path, fields, optionalFields = []) {
   requireField(value !== null && typeof value === 'object', path, 'expected an object');
   const prototype = Object.getPrototypeOf(value);
   requireField(prototype === Object.prototype || prototype === null, path, 'expected a JSON object');
@@ -45,7 +47,7 @@ function requireRecord(value, path, fields) {
     requireField(Object.hasOwn(value, field), `${path}.${field}`, 'required field is missing');
   }
   for (const field of Object.keys(value)) {
-    if (fields.includes(field)) continue;
+    if (fields.includes(field) || optionalFields.includes(field)) continue;
     const label = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/.test(field) ? `${path}.${field}` : path;
     requireField(false, label, 'unexpected field');
   }
@@ -76,13 +78,21 @@ function isUtcTimestamp(value) {
 }
 
 export function validateReceipt(value) {
-  requireRecord(value, 'receipt', receiptFields);
+  requireRecord(value, 'receipt', receiptFields, ['recipeRevision']);
   requireField(value.schemaVersion === 1, 'schemaVersion', 'expected version 1');
   requireField(
     typeof value.recipeId === 'string' && value.recipeId.length <= 100 && recipeIdPattern.test(value.recipeId),
     'recipeId',
     'expected a lowercase identifier of up to 100 characters using letters, digits, dots, and hyphens',
   );
+  if (Object.hasOwn(value, 'recipeRevision')) {
+    const revision = value.recipeRevision;
+    requireField(
+      revision === null || (typeof revision === 'string' && recipeRevisionPattern.test(revision)),
+      'recipeRevision',
+      'expected null or a lowercase SHA-256 digest',
+    );
+  }
   requireField(platformIds.includes(value.platform), 'platform', 'expected darwin, linux, or win32');
   requireText(value.architecture, 'architecture', 64);
   requireText(value.runtime, 'runtime', 128);
@@ -125,6 +135,22 @@ export function validateReceipt(value) {
   return value;
 }
 
+function hasBrowserVersion(receipt) {
+  return chromiumVersionPattern.test(receipt.browser ?? '');
+}
+
+function missingPassEvidence(receipt) {
+  if (receipt?.status !== 'passed') return [];
+  const messages = [];
+  if (!receipt.recipeRevision) {
+    messages.push('Recipe revision is unrecorded. Run the recipe again to verify this result.');
+  }
+  if (!hasBrowserVersion(receipt)) {
+    messages.push('Chromium version is unrecorded. Run the recipe again to verify browser evidence.');
+  }
+  return messages;
+}
+
 export function makeCard(receipts, { expectedPlatforms = platformIds } = {}) {
   if (!Array.isArray(expectedPlatforms) || expectedPlatforms.length === 0) {
     throw new Error('expectedPlatforms must list at least one operating system.');
@@ -137,6 +163,7 @@ export function makeCard(receipts, { expectedPlatforms = platformIds } = {}) {
   if (!Array.isArray(receipts) || receipts.length === 0) throw new Error('At least one receipt is required to determine the recipe ID.');
 
   let recipeId;
+  let recipeRevision;
   const byPlatform = new Map();
   for (const [index, input] of receipts.entries()) {
     let receipt;
@@ -147,6 +174,12 @@ export function makeCard(receipts, { expectedPlatforms = platformIds } = {}) {
     }
     recipeId ??= receipt.recipeId;
     if (receipt.recipeId !== recipeId) throw new Error('Build a card from receipts for the same recipe.');
+    if (receipt.recipeRevision != null) {
+      recipeRevision ??= receipt.recipeRevision;
+      if (receipt.recipeRevision !== recipeRevision) {
+        throw new Error(`Receipt ${index + 1} has a different recipe revision. Use receipts for the same recipe revision.`);
+      }
+    }
     if (!expected.has(receipt.platform)) throw new Error(`Unexpected operating system ${receipt.platform} in the receipt set.`);
     if (byPlatform.has(receipt.platform)) throw new Error(`Duplicate ${receipt.platform} receipt. Supply one receipt per operating system.`);
     byPlatform.set(receipt.platform, receipt);
@@ -154,7 +187,8 @@ export function makeCard(receipts, { expectedPlatforms = platformIds } = {}) {
 
   const platforms = expectedPlatforms.map(platform => {
     const receipt = byPlatform.get(platform) ?? null;
-    return { platform, status: receipt?.status ?? 'unverified', receipt };
+    const status = missingPassEvidence(receipt).length ? 'unverified' : receipt?.status ?? 'unverified';
+    return { platform, status, receipt };
   });
   const status = statusPrecedence.find(result => platforms.some(row => row.status === result));
   return { schemaVersion: 1, recipeId, status, platforms };
@@ -215,6 +249,7 @@ function htmlStage(stage) {
 function htmlPlatform({ platform, status, receipt }) {
   const name = platformNames[platform];
   const evidence = receipt && isEvidenceUrl(receipt.evidenceUrl);
+  const verification = missingPassEvidence(receipt);
   return `<article class="platform" aria-labelledby="platform-${escapeHtml(platform)}">
     <header class="platform-heading">
       <h2 id="platform-${escapeHtml(platform)}">${name}</h2>
@@ -224,8 +259,10 @@ function htmlPlatform({ platform, status, receipt }) {
         <div><dt>Architecture</dt><dd>${escapeHtml(receipt.architecture)}</dd></div>
         <div><dt>Runtime</dt><dd>${escapeHtml(receipt.runtime)}</dd></div>
         <div><dt>Browser</dt><dd>${escapeHtml(receipt.browser ?? 'Unrecorded')}</dd></div>
+        <div><dt>Recipe revision</dt><dd><code>${escapeHtml(receipt.recipeRevision ?? 'Unrecorded')}</code></dd></div>
         <div><dt>Started (UTC)</dt><dd><time datetime="${escapeHtml(receipt.startedAt)}">${escapeHtml(receipt.startedAt)}</time></dd></div>
       </dl>
+      ${verification.length ? `<section class="verification" aria-label="Missing evidence">${htmlList(verification)}</section>` : ''}
       <ol class="stages" role="list" aria-label="Stages">${receipt.stages.map(htmlStage).join('\n')}</ol>
       <div class="notes">
         <section><h3>Prerequisites</h3>${htmlList(receipt.prerequisites, 'None recorded.')}</section>
@@ -293,6 +330,7 @@ h3 { font-size: 1rem; }
   gap: 0.55rem 1rem;
 }
 .environment { padding: 0.8rem 1rem; background: #f2f6f4; border-radius: 0.55rem; }
+.verification ul { margin: 0.75rem 0 0; padding-left: 1.2rem; }
 dt { color: #49615a; font-size: 0.86rem; }
 dd { font-weight: 600; }
 .stages { list-style: none; margin: 1rem 0; padding: 0; }
@@ -355,6 +393,8 @@ function markdownPlatform({ platform, status, receipt }) {
   const name = platformNames[platform];
   const heading = `## ${name} · ${statusNames[status]}`;
   if (receipt === null) return `${heading}\n\nNo receipt was supplied for this operating system.`;
+  const verification = missingPassEvidence(receipt);
+  const verificationNotes = verification.length ? `\n${markdownList(verification)}\n` : '';
 
   const stages = receipt.stages.map(stage => `| ${stageNames[stage.id]} | ${statusNames[stage.status]} | ${escapeMarkdown(stage.durationMs)} ms | ${escapeMarkdown(stage.step)} | ${escapeMarkdown(stage.detail)} |`);
   const evidence = isEvidenceUrl(receipt.evidenceUrl)
@@ -365,7 +405,9 @@ function markdownPlatform({ platform, status, receipt }) {
 - **Architecture** ${escapeMarkdown(receipt.architecture)}
 - **Runtime** ${escapeMarkdown(receipt.runtime)}
 - **Browser** ${escapeMarkdown(receipt.browser ?? 'Unrecorded')}
+- **Recipe revision** ${escapeMarkdown(receipt.recipeRevision ?? 'Unrecorded')}
 - **Started (UTC)** ${escapeMarkdown(receipt.startedAt)}
+${verificationNotes}
 
 | Stage | Status | Duration | Step | Detail |
 | --- | --- | ---: | --- | --- |
