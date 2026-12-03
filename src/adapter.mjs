@@ -268,6 +268,9 @@ export async function runRecipe(recipeId, {
     evidenceUrl: evidenceLink(evidenceUrl),
   };
 
+  if (process.platform === "linux") {
+    receipt.caveats.push("Linux uses a short private directory under /tmp for Chromium runtime files and sockets.");
+  }
   const isSubmitCheck = recipeId === submitCheckId;
   const reviewPlan = isSubmitCheck ? submitCheckReviewPlan : demoReviewPlan;
   const passedDetails = isSubmitCheck ? submitCheckPassedDetails : demoPassedDetails;
@@ -276,6 +279,7 @@ export async function runRecipe(recipeId, {
   let installation;
   let executablePath;
   let workspace;
+  let linuxRuntime;
   let context;
   let page;
   let download;
@@ -310,9 +314,15 @@ export async function runRecipe(recipeId, {
       // Await writes before cleanup so a delayed filesystem operation cannot recreate a removed run.
       remaining();
       workspace = await mkdtemp(join(base, "run-"));
-      for (const directory of ["runtime", "downloads"]) {
-        remaining();
-        await mkdir(join(workspace, directory));
+      remaining();
+      await mkdir(join(workspace, "downloads"));
+      remaining();
+      if (process.platform === "linux") {
+        // Chromium appends its own directory and SingletonSocket to TMPDIR.
+        // A short private root fits Unix socket limits even for deep checkouts.
+        linuxRuntime = await mkdtemp("/tmp/frc-");
+      } else {
+        await mkdir(join(workspace, "runtime"));
       }
       for (const asset of pinnedAssets) {
         remaining();
@@ -323,7 +333,7 @@ export async function runRecipe(recipeId, {
       }
     },
     "launch-browser": async ({ remaining }) => {
-      const runtime = join(workspace, "runtime");
+      const runtime = linuxRuntime ?? join(workspace, "runtime");
       context = await installation.chromium.launchPersistentContext(join(workspace, "profile"), {
         executablePath,
         channel: "chromium",
@@ -421,14 +431,16 @@ export async function runRecipe(recipeId, {
         receipt.caveats.push("Browser cleanup could not be confirmed. The isolated run workspace was retained.");
       }
     }
-    if (workspace && browserClosed) {
-      try {
-        await waitWithSignal(
-          rm(workspace, { recursive: true, force: true, maxRetries: 2 }),
-          AbortSignal.timeout(5_000),
-        );
-      } catch {
-        receipt.caveats.push("Removal of temporary files from the isolated run workspace could not be confirmed.");
+    if (browserClosed) {
+      for (const directory of [workspace, linuxRuntime].filter(Boolean)) {
+        try {
+          await waitWithSignal(
+            rm(directory, { recursive: true, force: true, maxRetries: 2 }),
+            AbortSignal.timeout(5_000),
+          );
+        } catch {
+          receipt.caveats.push("Removal of a private temporary directory could not be confirmed.");
+        }
       }
     }
   }
