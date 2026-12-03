@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "id": "submitcheck-v0.1",
+  "source": {
+    "repository": "cobalt-otter/submit-check",
+    "commit": "bf096fb4a98dd596466f33797ee9538fa30c1f26",
+    "license": "MIT"
+  },
+  "assets": [
+    {
+      "file": "submitcheck-v0.1/index.html",
+      "sha256": "20df4d270d8a79adad8d5247ba3d025c4c467de360f0de88b29dfefefbbf3f1f"
+    },
+    {
+      "file": "submitcheck-v0.1/style.css",
+      "sha256": "bc1280ec0aa953bc4afcc0ea95f1be2568d7a5ef0e60e4b49306f4c4af6e9561"
+    },
+    {
+      "file": "submitcheck-v0.1/app.js",
+      "sha256": "9cc36b503b7cba6c3474c44b1c3f920b7ea26f0913c7c8def84036b0bf64d72e"
+    },
+    {
+      "file": "submitcheck-v0.1/rules.js",
+      "sha256": "3368b8a808c0cb726fde1bbc33a5ae378068226f8cf2a73f177559128b9a8d65"
+    },
+    {
+      "file": "submitcheck-v0.1/zip.js",
+      "sha256": "59252d490374b079f4d45108d7124674de2704162a26ddf2884491a656ae8d2b"
+    },
+    {
+      "file": "submitcheck-v0.1/rules-template.json",
+      "sha256": "06124ad10ab72609339403a3111be00713fe4a520195e6bfdb2b4d15f5ef4cf5"
+    }
+  ],
+  "entrypoint": "submitcheck-v0.1/index.html",
+  "artifact": {
+    "file": "rules-template.json",
+    "sha256": "06124ad10ab72609339403a3111be00713fe4a520195e6bfdb2b4d15f5ef4cf5"
+  },
+  "stages": [
+    {
+      "id": "discover",
+      "timeoutMs": 5000,
+      "steps": [
+        "review-recipe",
+        "discover-playwright",
+        "locate-chromium"
+      ]
+    },
+    {
+      "id": "prepare",
+      "timeoutMs": 5000,
+      "steps": [
+        "verify-pins",
+        "prepare-workspace"
+      ]
+    },
+    {
+      "id": "ready",
+      "timeoutMs": 18000,
+      "steps": [
+        "launch-browser",
+        "open-fixture",
+        "check-visible-ui"
+      ]
+    },
+    {
+      "id": "action",
+      "timeoutMs": 8000,
+      "steps": [
+        "download-template",
+        "verify-template"
+      ]
+    }
+  ]
+}

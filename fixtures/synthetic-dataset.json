@@ -1,0 +1,12 @@
+{
+  "records": [
+    {
+      "name": "alpha",
+      "count": 2
+    },
+    {
+      "name": "beta",
+      "count": 3
+    }
+  ]
+}

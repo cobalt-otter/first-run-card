@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "submitcheck-v0.1",
+  "platform": "darwin",
+  "architecture": "arm64",
+  "runtime": "v26.14.0",
+  "browser": "Chromium 159.0.8154.6",
+  "startedAt": "2026-12-03T02:57:51.093Z",
+  "status": "passed",
+  "stages": [
+    {
+      "id": "discover",
+      "status": "passed",
+      "durationMs": 145,
+      "step": "Locate project-local Chromium",
+      "detail": "Found the pinned Playwright package and its project-local Chromium."
+    },
+    {
+      "id": "prepare",
+      "status": "passed",
+      "durationMs": 2,
+      "step": "Create the isolated run workspace",
+      "detail": "Verified and staged the pinned SubmitCheck snapshot."
+    },
+    {
+      "id": "ready",
+      "status": "passed",
+      "durationMs": 512,
+      "step": "Confirm the first-run interface is visible",
+      "detail": "The SubmitCheck heading and initialized rule-template link were visible."
+    },
+    {
+      "id": "action",
+      "status": "passed",
+      "durationMs": 249,
+      "step": "Verify the downloaded rule template",
+      "detail": "Downloaded the SubmitCheck rule template and matched its expected SHA-256 digest."
+    }
+  ],
+  "prerequisites": [
+    "Supported Node.js runtime on Windows, macOS, or Linux with Chromium system libraries.",
+    "Pinned project-local Playwright installed with npm ci.",
+    "Project-local Chromium installed with npm run browser:install."
+  ],
+  "caveats": [
+    "OS kernel release 27.2.0.",
+    "The app runs in headless Chromium with a fresh profile and an offline browser context.",
+    "Timings start at dependency discovery. Package installation and cold-cache browser downloads are unverified.",
+    "Evidence covers the reported OS, runtime, Chromium build, and fixture."
+  ],
+  "evidenceUrl": null
+}

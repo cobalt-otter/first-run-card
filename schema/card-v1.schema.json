@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FirstRun Card report v1",
+  "description": "One recipe's supplied and missing receipts across its expected operating systems.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "recipeId",
+    "status",
+    "platforms"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "recipeId": {
+      "$ref": "receipt-v1.schema.json#/$defs/recipeId"
+    },
+    "status": {
+      "$ref": "receipt-v1.schema.json#/$defs/status",
+      "description": "Highest precedence platform status in the order failed, unverified, skipped, passed."
+    },
+    "platforms": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+        "$ref": "#/$defs/row"
+      },
+      "description": "Unique operating systems in the order selected for the report. The default is macOS, Linux, Windows."
+    }
+  },
+  "$defs": {
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "platform",
+        "status",
+        "receipt"
+      ],
+      "properties": {
+        "platform": {
+          "$ref": "receipt-v1.schema.json#/$defs/platform"
+        },
+        "status": {
+          "$ref": "receipt-v1.schema.json#/$defs/status"
+        },
+        "receipt": {
+          "anyOf": [
+            {
+              "$ref": "receipt-v1.schema.json"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The receipt supplied for this platform, or null when no receipt arrived."
+        }
+      },
+      "if": {
+        "properties": {
+          "receipt": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "unverified"
+          }
+        }
+      }
+    }
+  }
+}

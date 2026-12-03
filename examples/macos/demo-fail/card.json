@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "demo-fail",
+  "status": "failed",
+  "platforms": [
+    {
+      "platform": "darwin",
+      "status": "failed",
+      "receipt": {
+        "schemaVersion": 1,
+        "recipeId": "demo-fail",
+        "platform": "darwin",
+        "architecture": "arm64",
+        "runtime": "v26.14.0",
+        "browser": "Chromium 159.0.8154.6",
+        "startedAt": "2026-12-03T02:57:50.247Z",
+        "status": "failed",
+        "stages": [
+          {
+            "id": "discover",
+            "status": "passed",
+            "durationMs": 103,
+            "step": "Locate project-local Chromium",
+            "detail": "Found the pinned Playwright package and its project-local Chromium."
+          },
+          {
+            "id": "prepare",
+            "status": "passed",
+            "durationMs": 1,
+            "step": "Create the isolated run workspace",
+            "detail": "Verified the fixture and synthetic dataset pins and copied them into a fresh workspace."
+          },
+          {
+            "id": "ready",
+            "status": "passed",
+            "durationMs": 402,
+            "step": "Confirm the first-run interface is visible",
+            "detail": "The heading, dataset field, and Export report button were visible in offline Chromium."
+          },
+          {
+            "id": "action",
+            "status": "failed",
+            "durationMs": 212,
+            "step": "Click Export report",
+            "detail": "The demo displayed “Report export failed.”"
+          }
+        ],
+        "prerequisites": [
+          "Supported Node.js runtime on Windows, macOS, or Linux with Chromium system libraries.",
+          "Pinned project-local Playwright installed with npm ci.",
+          "Project-local Chromium installed with npm run browser:install."
+        ],
+        "caveats": [
+          "OS kernel release 27.2.0.",
+          "The app runs in headless Chromium with a fresh profile and an offline browser context.",
+          "Timings start at dependency discovery. Package installation and cold-cache browser downloads are unverified.",
+          "Evidence covers the reported OS, runtime, Chromium build, and fixture."
+        ],
+        "evidenceUrl": null
+      }
+    },
+    {
+      "platform": "linux",
+      "status": "unverified",
+      "receipt": null
+    },
+    {
+      "platform": "win32",
+      "status": "unverified",
+      "receipt": null
+    }
+  ]
+}

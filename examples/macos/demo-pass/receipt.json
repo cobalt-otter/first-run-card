@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "recipeId": "demo-pass",
+  "platform": "darwin",
+  "architecture": "arm64",
+  "runtime": "v26.14.0",
+  "browser": "Chromium 159.0.8154.6",
+  "startedAt": "2026-12-03T02:57:49.539Z",
+  "status": "passed",
+  "stages": [
+    {
+      "id": "discover",
+      "status": "passed",
+      "durationMs": 98,
+      "step": "Locate project-local Chromium",
+      "detail": "Found the pinned Playwright package and its project-local Chromium."
+    },
+    {
+      "id": "prepare",
+      "status": "passed",
+      "durationMs": 1,
+      "step": "Create the isolated run workspace",
+      "detail": "Verified the fixture and synthetic dataset pins and copied them into a fresh workspace."
+    },
+    {
+      "id": "ready",
+      "status": "passed",
+      "durationMs": 416,
+      "step": "Confirm the first-run interface is visible",
+      "detail": "The heading, dataset field, and Export report button were visible in offline Chromium."
+    },
+    {
+      "id": "action",
+      "status": "passed",
+      "durationMs": 87,
+      "step": "Verify the downloaded report",
+      "detail": "Selected the synthetic dataset, exported the report, and matched the expected SHA-256 digest."
+    }
+  ],
+  "prerequisites": [
+    "Supported Node.js runtime on Windows, macOS, or Linux with Chromium system libraries.",
+    "Pinned project-local Playwright installed with npm ci.",
+    "Project-local Chromium installed with npm run browser:install."
+  ],
+  "caveats": [
+    "OS kernel release 27.2.0.",
+    "The app runs in headless Chromium with a fresh profile and an offline browser context.",
+    "Timings start at dependency discovery. Package installation and cold-cache browser downloads are unverified.",
+    "Evidence covers the reported OS, runtime, Chromium build, and fixture."
+  ],
+  "evidenceUrl": null
+}

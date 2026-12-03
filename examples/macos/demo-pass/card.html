@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>FirstRun Card · demo-pass</title>
+  <style>
+:root {
+  color-scheme: light;
+  font: 100% / 1.55 system-ui, sans-serif;
+  color: #192f2c;
+  background: #edf3f0;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 62rem; padding: clamp(1rem, 4vw, 3rem); margin: 0 auto; }
+h1, h2, h3, p, dl, dd { margin: 0; }
+h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.15; }
+h2 { font-size: 1.45rem; line-height: 1.2; }
+h3 { font-size: 1rem; }
+.hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: clamp(1.25rem, 4vw, 2.25rem);
+  border-radius: 1.25rem;
+  background: #183b36;
+  color: #f2faf5;
+}
+.hero { overflow-wrap: anywhere; }
+.hero p { margin-top: 0.5rem; color: #d5e9df; }
+.hero code { color: inherit; font-size: 0.94rem; }
+.summary { display: grid; justify-items: start; gap: 0.3rem; }
+.summary p { margin-top: 0; }
+.status { padding: 0.12rem 0.64rem; border-radius: 0.3rem; font-weight: 700; }
+.status-passed { color: #125238; background: #e0f3e8; }
+.status-failed { color: #822037; background: #fbe7ec; }
+.status-skipped { color: #634008; background: #fff0ca; }
+.status-unverified { color: #3b4f79; background: #e9eefa; }
+.platform {
+  margin-top: 1rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  background: #fff;
+  border: 1px solid #c9d9d1;
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+.platform-heading, .stage-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.75rem;
+}
+.platform-heading { justify-content: space-between; margin-bottom: 0.85rem; }
+.environment, .notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0.55rem 1rem;
+}
+.environment { padding: 0.8rem 1rem; background: #f2f6f4; border-radius: 0.55rem; }
+dt { color: #49615a; font-size: 0.86rem; }
+dd { font-weight: 600; }
+.stages { list-style: none; margin: 1rem 0; padding: 0; }
+.stage { padding: 0.8rem 0; border-bottom: 1px solid #dce5e0; }
+.stage:first-child { border-top: 1px solid #dce5e0; }
+.stage-heading h3 { margin-right: auto; }
+.duration, time { font-variant-numeric: tabular-nums; }
+.duration, .muted, .detail { color: #49615a; }
+.step { margin-top: 0.2rem; }
+.detail { margin-top: 0.15rem; }
+.notes ul { padding-left: 1.2rem; margin: 0.3rem 0 0; }
+footer { margin-top: 0.85rem; }
+a { color: #075b52; text-underline-offset: 0.16em; }
+a:focus-visible { outline: 0.15rem solid #1d645b; outline-offset: 0.2rem; }
+@media print {
+  :root, .hero { color: #192f2c; background: #fff; }
+  main { max-width: none; padding: 0; }
+  .hero { padding: 0; }
+  .hero p { color: #49615a; }
+  .stage, .platform-heading, .notes section { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div>
+      <h1>FirstRun Card</h1>
+      <p>Recipe <code>demo-pass</code></p>
+    </div>
+    <div class="summary" aria-label="Overall result">
+      <span class="status status-unverified">Unverified</span>
+      <p>1 passed · 2 unverified</p>
+    </div>
+  </header>
+  <article class="platform" aria-labelledby="platform-darwin">
+    <header class="platform-heading">
+      <h2 id="platform-darwin">macOS</h2>
+      <span class="status status-passed">Passed</span>
+    </header>
+    <dl class="environment">
+        <div><dt>Architecture</dt><dd>arm64</dd></div>
+        <div><dt>Runtime</dt><dd>v26.14.0</dd></div>
+        <div><dt>Browser</dt><dd>Chromium 159.0.8154.6</dd></div>
+        <div><dt>Started (UTC)</dt><dd><time datetime="2026-12-03T02:57:49.539Z">2026-12-03T02:57:49.539Z</time></dd></div>
+      </dl>
+      <ol class="stages" role="list" aria-label="Stages"><li class="stage">
+    <header class="stage-heading">
+      <h3>Dependency discovery</h3>
+      <span class="status status-passed">Passed</span>
+      <span class="duration">98 ms</span>
+    </header>
+    <p class="step">Locate project-local Chromium</p>
+    <p class="detail">Found the pinned Playwright package and its project-local Chromium.</p>
+  </li>
+<li class="stage">
+    <header class="stage-heading">
+      <h3>Install or prepare</h3>
+      <span class="status status-passed">Passed</span>
+      <span class="duration">1 ms</span>
+    </header>
+    <p class="step">Create the isolated run workspace</p>
+    <p class="detail">Verified the fixture and synthetic dataset pins and copied them into a fresh workspace.</p>
+  </li>
+<li class="stage">
+    <header class="stage-heading">
+      <h3>App readiness</h3>
+      <span class="status status-passed">Passed</span>
+      <span class="duration">416 ms</span>
+    </header>
+    <p class="step">Confirm the first-run interface is visible</p>
+    <p class="detail">The heading, dataset field, and Export report button were visible in offline Chromium.</p>
+  </li>
+<li class="stage">
+    <header class="stage-heading">
+      <h3>First useful action</h3>
+      <span class="status status-passed">Passed</span>
+      <span class="duration">87 ms</span>
+    </header>
+    <p class="step">Verify the downloaded report</p>
+    <p class="detail">Selected the synthetic dataset, exported the report, and matched the expected SHA-256 digest.</p>
+  </li></ol>
+      <div class="notes">
+        <section><h3>Prerequisites</h3><ul><li>Supported Node.js runtime on Windows, macOS, or Linux with Chromium system libraries.</li><li>Pinned project-local Playwright installed with npm ci.</li><li>Project-local Chromium installed with npm run browser:install.</li></ul></section>
+        <section><h3>Environment and cache</h3><ul><li>OS kernel release 27.2.0.</li><li>The app runs in headless Chromium with a fresh profile and an offline browser context.</li><li>Timings start at dependency discovery. Package installation and cold-cache browser downloads are unverified.</li><li>Evidence covers the reported OS, runtime, Chromium build, and fixture.</li></ul></section>
+      </div>
+      <footer><span class="muted">CI evidence unavailable.</span></footer>
+  </article>
+  <article class="platform" aria-labelledby="platform-linux">
+    <header class="platform-heading">
+      <h2 id="platform-linux">Linux</h2>
+      <span class="status status-unverified">Unverified</span>
+    </header>
+    <p class="muted">No receipt was supplied for this operating system.</p>
+  </article>
+  <article class="platform" aria-labelledby="platform-win32">
+    <header class="platform-heading">
+      <h2 id="platform-win32">Windows</h2>
+      <span class="status status-unverified">Unverified</span>
+    </header>
+    <p class="muted">No receipt was supplied for this operating system.</p>
+  </article>
+</main>
+</body>
+</html>

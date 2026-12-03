@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "id": "demo-pass",
+  "scenario": "export",
+  "fixture": {
+    "file": "export-demo.html",
+    "sha256": "7bf3dfe30578d433104bb555811b745699d9685cfb9bc017424ab42900738a8d"
+  },
+  "input": {
+    "file": "synthetic-dataset.json",
+    "sha256": "23471bdd0acded539aeab3d07e4c488f925245c6842ee0ab22ad8fc2e4b6b844"
+  },
+  "report": {
+    "file": "first-report.json",
+    "sha256": "3ee5879072d35209034da4d9746ad07006188232d21981add968461cf735a8d8"
+  },
+  "stages": [
+    {
+      "id": "discover",
+      "timeoutMs": 5000,
+      "steps": [
+        "review-recipe",
+        "discover-playwright",
+        "locate-chromium"
+      ]
+    },
+    {
+      "id": "prepare",
+      "timeoutMs": 5000,
+      "steps": [
+        "verify-pins",
+        "prepare-workspace"
+      ]
+    },
+    {
+      "id": "ready",
+      "timeoutMs": 18000,
+      "steps": [
+        "launch-browser",
+        "open-fixture",
+        "check-visible-ui"
+      ]
+    },
+    {
+      "id": "action",
+      "timeoutMs": 8000,
+      "steps": [
+        "select-dataset",
+        "export-report",
+        "verify-report"
+      ]
+    }
+  ]
+}

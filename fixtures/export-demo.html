@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>First report demo</title>
+  <style>
+    body { margin: 0; color: #16282b; background: #f3f8f7; font: 1rem/1.5 system-ui, sans-serif; }
+    main { max-width: 32rem; margin: 3rem auto; padding: 1.5rem; }
+    label { display: block; font-weight: 600; }
+    input, button { display: block; margin-block: 0.5rem 1rem; max-width: 100%; font: inherit; }
+    button { padding: 0.5rem 0.8rem; border: 1px solid #005953; border-radius: 0.35rem; color: white; background: #005953; }
+    button:disabled { color: #303b3c; background: #e3e9e8; border-color: #6d7b7d; }
+    :focus-visible { outline: 2px solid #16282b; outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>First report demo</h1>
+    <label for="dataset">Synthetic dataset</label>
+    <input id="dataset" type="file" accept=".json,application/json">
+    <button id="export" type="button" disabled>Export report</button>
+    <p id="status" role="status">Choose a JSON dataset to begin.</p>
+  </main>
+  <script>
+    const input = document.getElementById("dataset");
+    const button = document.getElementById("export");
+    const status = document.getElementById("status");
+    let report;
+
+    input.addEventListener("change", async () => {
+      button.disabled = true;
+      report = undefined;
+      const file = input.files[0];
+      if (!file) {
+        status.textContent = "Choose a JSON dataset to begin.";
+        return;
+      }
+      try {
+        const { records } = JSON.parse(await file.text());
+        if (!Array.isArray(records) || records.some((record) => !Number.isSafeInteger(record.count))) {
+          throw new Error("Invalid dataset");
+        }
+        report = {
+          recordCount: records.length,
+          total: records.reduce((sum, record) => sum + record.count, 0),
+        };
+        button.disabled = false;
+        status.textContent = "Dataset loaded.";
+      } catch {
+        status.textContent = "The dataset could not be read.";
+      }
+    });
+
+    button.addEventListener("click", () => {
+      if (location.hash === "#fail-export") {
+        status.textContent = "Report export failed.";
+        return;
+      }
+      const blob = new Blob([JSON.stringify(report) + "\n"], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "first-report.json";
+      link.click();
+      status.textContent = "Report exported.";
+      setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    });
+  </script>
+</body>
+</html>

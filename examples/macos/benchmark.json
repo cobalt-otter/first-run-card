@@ -1,0 +1,29 @@
+{
+  "platform": "macOS 27.2.1",
+  "architecture": "arm64",
+  "node": "v26.14.0",
+  "browser": "Chromium 159.0.8154.6",
+  "recipe": "demo-pass",
+  "measurement": "Elapsed wall time in milliseconds for a new node process, fresh browser profile, actual export, receipt and three card files. Dependencies installed before measurement. OS file caches warm.",
+  "runMs": [
+    792,
+    771,
+    781,
+    785,
+    887
+  ],
+  "runMedianMs": 785,
+  "helpMs": [
+    38,
+    39,
+    38,
+    37,
+    40,
+    40,
+    35,
+    35,
+    38,
+    35
+  ],
+  "helpMedianMs": 38.0
+}

@@ -1,0 +1,38 @@
+{
+  "name": "first-run-card",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Turn a documented first action into an offline evidence card.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "first-run-card": "bin/first-run-card.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "schema",
+    "fixtures",
+    "recipes",
+    "scripts/install-browser.mjs",
+    "README.zh-CN.md",
+    "THIRD-PARTY-NOTICES.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "browser:install": "node scripts/install-browser.mjs",
+    "start": "node bin/first-run-card.mjs",
+    "test": "node --test test/adapter.test.mjs test/cli.test.mjs test/report.test.mjs",
+    "test:cli": "node --test test/cli.test.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.65.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cobalt-otter/first-run-card.git"
+  }
+}
