@@ -1,6 +1,6 @@
 # Third-party notices
 
-FirstRun Card's original code, demos and documentation use the [MIT License](LICENSE).
+FirstRun Card's original code, demos and documentation use the [MITNC-1.0](LICENSE).
 
 ## SubmitCheck v0.1
 

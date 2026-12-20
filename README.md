@@ -97,4 +97,6 @@ node bin/first-run-card.mjs --help
 - **Different recipe revisions** — compare `recipeRevision` in the receipts and gather a set from one CI run or a matching checkout. Keep each reviewed recipe in its own matrix.
 - **Unrecorded revision or browser** — run the recipe again on the affected OS. Open the fresh card and check the Chromium version and revision before replacing the older receipt.
 
-MIT. See the [project license](LICENSE) and [third-party notices](THIRD-PARTY-NOTICES.md).
+MITNC-1.0. See the [project license](LICENSE) and [third-party notices](THIRD-PARTY-NOTICES.md).
+
+本分支中本项目有权授权的原创材料使用 [MITNC-1.0](LICENSE)。已发布的旧版、第三方组件和单独标注许可的快照，均保留各自的原许可。

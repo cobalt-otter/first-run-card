@@ -63,4 +63,4 @@ node bin/first-run-card.mjs combine results/first/receipt.json --out results/par
 - 若合并时提示配方修订标识不同，请核对各记录的 `recipeRevision`，然后从同一次 CI 运行下载记录，或在各系统上用相同的项目版本重新运行。
 - 在项目根目录执行 `npm test` 运行测试。macOS 上五次完整演示的中位数为 **785 毫秒**，帮助命令的启动中位数为 **38 毫秒**。[原始数据](examples/macos/benchmark.json)
 
-项目采用 [MIT 许可证](LICENSE)。[第三方许可说明](THIRD-PARTY-NOTICES.md)
+项目采用 [MITNC-1.0 许可证](LICENSE)。[第三方许可说明](THIRD-PARTY-NOTICES.md)
