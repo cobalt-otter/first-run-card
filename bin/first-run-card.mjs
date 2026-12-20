@@ -50,8 +50,12 @@ async function readReceipt(file) {
   try { info = await lstat(file); }
   catch { throw new Error('Receipt file could not be opened. Check each input path.'); }
   if (!info.isFile() || info.size > 128 * 1024) throw new Error('Use a regular receipt JSON file under 128 KiB.');
-  try { return JSON.parse(await readFile(file, 'utf8')); }
-  catch { throw new Error('Receipt file is unreadable or contains invalid JSON.'); }
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(await readFile(file));
+    return JSON.parse(text);
+  } catch {
+    throw new Error('Receipt file is unreadable or contains invalid UTF-8 JSON.');
+  }
 }
 
 async function writeBundle(out, name, build) {

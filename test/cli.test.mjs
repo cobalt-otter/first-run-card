@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -27,6 +28,31 @@ test('help, version, and recipe inspection work through the public executable', 
     assert.equal(result.status, 2);
     assert.doesNotMatch(result.stderr, /at (async )?\w+ \(/);
   }
+});
+
+test('combine reads a UTF-8 BOM without changing the recorded evidence', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'first-run-bom-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const example = readFileSync(join(root, 'examples/macos/demo-pass/receipt.json'));
+  writeFileSync(join(cwd, 'receipt.json'), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), example]));
+  const result = invoke(['combine', 'receipt.json', '--out', 'partial'], cwd);
+  assert.equal(result.status, 3, result.stderr);
+  const card = JSON.parse(readFileSync(join(cwd, 'partial/card.json')));
+  assert.deepEqual(card.platforms.find(row => row.platform === 'darwin').receipt, JSON.parse(example));
+});
+
+test('combine rejects invalid UTF-8 instead of replacing bytes in evidence', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'first-run-encoding-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const example = readFileSync(join(root, 'examples/macos/demo-pass/receipt.json'));
+  const offset = example.indexOf(JSON.parse(example).stages[0].detail);
+  assert.ok(offset > 0);
+  example[offset] = 0xff;
+  writeFileSync(join(cwd, 'damaged.json'), example);
+  const result = invoke(['combine', 'damaged.json', '--out', 'partial'], cwd);
+  assert.equal(result.status, 2, result.stderr);
+  assert.match(result.stderr, /UTF-8/);
+  assert.equal(existsSync(join(cwd, 'partial')), false);
 });
 
 test('CLI writes honest real-browser cards, combines receipts and preserves existing output', t => {
