@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { mkdir, open, readFile, rmdir, unlink } from 'node:fs/promises';
+import { mkdir, open, readFile, lstat, rmdir, unlink } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
 const help = `FirstRun Card   •   documented first actions, measured in a real browser
@@ -56,13 +56,22 @@ const RECEIPT_LIMIT = 128 * 1024;
 
 async function readReceipt(file) {
   let handle;
+  let before;
+  try { before = await lstat(file); }
+  catch { throw new Error('Receipt file could not be opened safely. Check each input path.'); }
+  if (before.isSymbolicLink() || !before.isFile() || before.size > RECEIPT_LIMIT) {
+    throw new Error('Use a regular non-symlink receipt JSON file under 128 KiB.');
+  }
   const flags = constants.O_RDONLY | (constants.O_NOFOLLOW || 0) | (constants.O_NONBLOCK || 0);
   try { handle = await open(file, flags); }
   catch { throw new Error('Receipt file could not be opened safely. Check each input path.'); }
   try {
     const info = await handle.stat();
     if (!info.isFile() || info.size > RECEIPT_LIMIT) {
-      throw new Error('Use a regular receipt JSON file under 128 KiB.');
+      throw new Error('Use a regular non-symlink receipt JSON file under 128 KiB.');
+    }
+    if ((before.dev !== info.dev || before.ino !== info.ino) && before.ino !== 0) {
+      throw new Error('Receipt file changed while opening.');
     }
     const parts = [];
     let total = 0;
@@ -72,7 +81,7 @@ async function readReceipt(file) {
       if (bytesRead === 0) break;
       parts.push(Buffer.from(buffer.subarray(0, bytesRead)));
       total += bytesRead;
-      if (total > RECEIPT_LIMIT) throw new Error('Use a regular receipt JSON file under 128 KiB.');
+      if (total > RECEIPT_LIMIT) throw new Error('Use a regular non-symlink receipt JSON file under 128 KiB.');
     }
     try {
       const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(parts, total));
