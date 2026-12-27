@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +18,7 @@ function invoke(args, cwd = root) {
 
 test('help, version, and recipe inspection work through the public executable', () => {
   assert.match(invoke(['--help']).stdout, /first-run-card combine/);
-  assert.equal(invoke(['--version']).stdout.trim(), '1.0.1');
+  assert.equal(invoke(['--version']).stdout.trim(), '1.1.0');
   assert.match(invoke(['recipes']).stdout, /demo-pass/);
   const show = invoke(['show', 'demo-pass']);
   assert.equal(show.status, 0, show.stderr);
@@ -101,3 +101,90 @@ test('CLI writes honest real-browser cards, combines receipts and preserves exis
   assert.equal(localRow.status, 'unverified');
   assert.equal(localRow.receipt.status, 'passed');
 });
+
+test('inspect validates supplied receipts without writing files or requiring all OS rows', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'first-run-inspect-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const example = readFileSync(join(root, 'examples/macos/demo-pass/receipt.json'));
+  const reviewed = { ...JSON.parse(example), recipeRevision: 'a'.repeat(64), browser: 'Chromium 131.0.0.0' };
+  writeFileSync(join(cwd, 'darwin.json'), JSON.stringify(reviewed));
+  const before = readdirSafe(cwd);
+
+  const single = invoke(['inspect', 'darwin.json'], cwd);
+  assert.equal(single.status, 0, single.stderr);
+  const summary = JSON.parse(single.stdout);
+  assert.equal(summary.status, 'passed');
+  assert.equal(summary.platforms.length, 1);
+  assert.equal(summary.platforms[0].platform, 'darwin');
+  assert.match(summary.platforms[0].recipeRevision, /^[a-f0-9]{64}$/);
+  assert.deepEqual(readdirSafe(cwd), before);
+
+  const full = invoke(['inspect', 'darwin.json', '--json'], cwd);
+  assert.equal(full.status, 0, full.stderr);
+  assert.ok(JSON.parse(full.stdout).platforms[0].receipt);
+
+  writeFileSync(join(cwd, 'fail.json'), JSON.stringify({
+    ...JSON.parse(example), status: 'failed', browser: null,
+    stages: [
+      { ...JSON.parse(example).stages[0], status: 'failed', detail: 'Setup stopped' },
+      ...JSON.parse(example).stages.slice(1).map(s => ({ ...s, status: 'skipped', durationMs: 0, detail: 'An earlier stage failed.' })),
+    ],
+  }));
+  assert.equal(invoke(['inspect', 'fail.json'], cwd).status, 1);
+
+  const incomplete = { ...JSON.parse(example), browser: null };
+  writeFileSync(join(cwd, 'unverified.json'), JSON.stringify(incomplete));
+  assert.equal(invoke(['inspect', 'unverified.json'], cwd).status, 3);
+
+  const bad = invoke(['inspect', 'missing.json'], cwd);
+  assert.equal(bad.status, 2);
+  assert.equal(bad.stdout, '');
+  for (const args of [['inspect'], ['inspect', 'darwin.json', '--out', 'nope'],
+                      ['inspect', '--json', '--json', 'darwin.json'], ['inspect', 'a', 'b', 'c', 'd']]) {
+    const refused = invoke(args, cwd);
+    assert.equal(refused.status, 2);
+    assert.equal(refused.stdout, '');
+  }
+  assert.deepEqual(readdirSafe(cwd).sort(), [...before, 'fail.json', 'unverified.json'].sort());
+});
+
+test('inspect refuses symbolic links to otherwise valid receipts', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'first-run-symlink-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  writeFileSync(join(cwd, 'real.json'), readFileSync(join(root, 'examples/macos/demo-pass/receipt.json')));
+  try {
+    symlinkSync('real.json', join(cwd, 'link.json'));
+  } catch {
+    t.skip('symlink creation unavailable');
+    return;
+  }
+  const result = invoke(['inspect', 'link.json'], cwd);
+  assert.equal(result.status, 2);
+  assert.equal(result.stdout, '');
+});
+
+test('ci-combine supports an explicit isolated output path', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'first-run-ci-combine-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const sample = JSON.parse(readFileSync(join(root, 'examples/macos/demo-pass/receipt.json')));
+  for (const platform of ['darwin', 'linux', 'win32']) {
+    const dir = join(cwd, 'incoming', 'receipt-' + platform);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'receipt.json'), JSON.stringify({
+      ...sample, platform, recipeRevision: 'a'.repeat(64), browser: 'Chromium 131.0.0.0',
+    }));
+  }
+  const runScript = join(root, 'scripts/ci-combine.mjs');
+  for (const name of ['out-one', 'out-two']) {
+    const run = spawnSync(process.execPath, [runScript], {
+      cwd, encoding: 'utf8', timeout: 30_000,
+      env: { ...process.env, FIRST_RUN_COMBINED_OUT: join(cwd, name) },
+    });
+    assert.equal(run.status, 0, run.stderr + run.stdout);
+    assert.ok(existsSync(join(cwd, name, 'card.html')));
+  }
+});
+
+function readdirSafe(dir) {
+  return readdirSync(dir).sort();
+}

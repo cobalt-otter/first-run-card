@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { randomUUID } from 'node:crypto';
-import { lstat, mkdir, open, readFile, rmdir, unlink } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { mkdir, open, readFile, rmdir, unlink } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
 const help = `FirstRun Card   •   documented first actions, measured in a real browser
@@ -10,6 +11,7 @@ const help = `FirstRun Card   •   documented first actions, measured in a real
   first-run-card install-browser
   first-run-card run RECIPE [--out NEW_DIRECTORY]
   first-run-card combine RECEIPT.json [RECEIPT.json ...] [--out NEW_DIRECTORY]
+  first-run-card inspect RECEIPT.json [RECEIPT.json ...] [--json]
   first-run-card --version
 
 With a source checkout, use node bin/first-run-card.mjs in place of first-run-card.
@@ -23,6 +25,11 @@ combine takes one receipt per OS for the same recipe revision and writes the
 three card formats. A passing row needs a recipe fingerprint and a recorded
 Chromium version. Missing evidence appears as Unverified. Omit --out to create
 a new directory inside results/.
+
+inspect reads one to three receipts without writing files and checks the rows
+that were supplied (not missing operating systems). It prints a compact summary,
+or the full card with --json. Its status exit codes match combine: 0, 1 or 3.
+Invalid arguments or unreadable/invalid receipts exit 2 with empty stdout.
 
 Exit codes   0 passed   1 workflow failed   2 input/setup error   3 incomplete
 `;
@@ -45,17 +52,54 @@ function argumentsForOutput(args) {
   return { values, out };
 }
 
+const RECEIPT_LIMIT = 128 * 1024;
+
 async function readReceipt(file) {
-  let info;
-  try { info = await lstat(file); }
-  catch { throw new Error('Receipt file could not be opened. Check each input path.'); }
-  if (!info.isFile() || info.size > 128 * 1024) throw new Error('Use a regular receipt JSON file under 128 KiB.');
+  let handle;
+  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW || 0) | (constants.O_NONBLOCK || 0);
+  try { handle = await open(file, flags); }
+  catch { throw new Error('Receipt file could not be opened safely. Check each input path.'); }
   try {
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(await readFile(file));
-    return JSON.parse(text);
-  } catch {
-    throw new Error('Receipt file is unreadable or contains invalid UTF-8 JSON.');
+    const info = await handle.stat();
+    if (!info.isFile() || info.size > RECEIPT_LIMIT) {
+      throw new Error('Use a regular receipt JSON file under 128 KiB.');
+    }
+    const parts = [];
+    let total = 0;
+    const buffer = Buffer.allocUnsafe(16 * 1024);
+    while (true) {
+      const { bytesRead } = await handle.read(buffer, 0, Math.min(buffer.length, RECEIPT_LIMIT + 1 - total), null);
+      if (bytesRead === 0) break;
+      parts.push(Buffer.from(buffer.subarray(0, bytesRead)));
+      total += bytesRead;
+      if (total > RECEIPT_LIMIT) throw new Error('Use a regular receipt JSON file under 128 KiB.');
+    }
+    try {
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(parts, total));
+      return JSON.parse(text);
+    } catch {
+      throw new Error('Receipt file is unreadable or contains invalid UTF-8 JSON.');
+    }
+  } finally {
+    await handle.close();
   }
+}
+
+function parseInspectArguments(args) {
+  let json = false;
+  const files = [];
+  for (const arg of args) {
+    if (arg === '--json') {
+      if (json) throw new Error('Supply --json at most once.');
+      json = true;
+    } else if (arg.startsWith('-')) {
+      throw new Error('inspect accepts only receipt paths and optional --json; it does not write files.');
+    } else {
+      files.push(arg);
+    }
+  }
+  if (files.length < 1 || files.length > 3) throw new Error('inspect needs one to three receipt files.');
+  return { files, json };
 }
 
 async function writeBundle(out, name, build) {
@@ -105,6 +149,29 @@ async function main([command, ...args]) {
   if (command === 'install-browser' && !args.length) {
     await import('../scripts/install-browser.mjs');
     return process.exitCode || 0;
+  }
+  if (command === 'inspect') {
+    const { files, json } = parseInspectArguments(args);
+    const receipts = [];
+    for (const file of files) receipts.push(await readReceipt(file));
+    const { makeCard } = await import('../src/report.mjs');
+    const supplied = new Set(receipts.map(receipt => receipt?.platform));
+    const expectedPlatforms = ['darwin', 'linux', 'win32'].filter(platform => supplied.has(platform));
+    const card = makeCard(receipts, { expectedPlatforms });
+    const output = json ? card : {
+      schemaVersion: card.schemaVersion,
+      recipeId: card.recipeId,
+      status: card.status,
+      platforms: card.platforms.map(row => ({
+        platform: row.platform,
+        status: row.status,
+        browser: row.receipt ? row.receipt.browser : null,
+        recipeRevision: row.receipt ? (row.receipt.recipeRevision ?? null) : null,
+        evidenceUrl: row.receipt ? row.receipt.evidenceUrl : null,
+      })),
+    };
+    process.stdout.write(JSON.stringify(output, null, 2) + '\n');
+    return { passed: 0, failed: 1, skipped: 3, unverified: 3 }[card.status];
   }
   if (!['recipes', 'show', 'run', 'combine'].includes(command)) throw new Error('Unknown command. Run with --help.');
   const { values, out } = argumentsForOutput(args);
