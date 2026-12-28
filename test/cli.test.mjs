@@ -188,3 +188,37 @@ test('ci-combine supports an explicit isolated output path', t => {
 function readdirSafe(dir) {
   return readdirSync(dir).sort();
 }
+
+
+test('inspect platform expectation flags check coverage without writing files', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'first-run-expect-os-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const base = JSON.parse(readFileSync(join(root, 'examples/macos/demo-pass/receipt.json')));
+  const sample = { ...base, recipeRevision: 'a'.repeat(64), browser: 'Chromium 131.0.0.0' };
+  writeFileSync(join(cwd, 'mac.json'), JSON.stringify(sample));
+  for (const osName of ['darwin', 'linux', 'win32']) {
+    writeFileSync(join(cwd, osName + '.json'), JSON.stringify({ ...sample, platform: osName }));
+  }
+  const partial = invoke(['inspect', 'mac.json', '--all-platforms'], cwd);
+  assert.equal(partial.status, 3, partial.stderr);
+  assert.equal(JSON.parse(partial.stdout).status, 'unverified');
+
+  const full = invoke(['inspect', 'darwin.json', 'linux.json', 'win32.json',
+                       '--expect-platforms', 'win32,darwin,linux'], cwd);
+  assert.equal(full.status, 0, full.stderr);
+  assert.deepEqual(JSON.parse(full.stdout).platforms.map(r => r.platform), ['darwin', 'linux', 'win32']);
+
+  assert.equal(invoke(['inspect', 'darwin.json', '--expect-platforms', 'linux'], cwd).status, 2);
+  assert.equal(invoke(['inspect', 'mac.json', '--expect-platforms', 'darwin,linux'], cwd).status, 3);
+  for (const bad of [
+    ['inspect', 'mac.json', '--all-platforms', '--expect-platforms', 'darwin'],
+    ['inspect', 'mac.json', '--expect-platforms', ''],
+    ['inspect', 'mac.json', '--expect-platforms', 'darwin,darwin'],
+    ['inspect', 'mac.json', '--expect-platforms'],
+    ['inspect', 'mac.json', '--all-platforms', '--all-platforms'],
+  ]) {
+    const r = invoke(bad, cwd);
+    assert.equal(r.status, 2, bad.join(' ') + ' -> ' + r.stderr);
+    assert.equal(r.stdout, '');
+  }
+});

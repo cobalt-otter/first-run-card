@@ -67,7 +67,7 @@ node bin/first-run-card.mjs inspect results/first/receipt.json
 node bin/first-run-card.mjs inspect results/first/receipt.json --json
 ```
 
-To rerun the CI combine script locally when `results/combined` already exists, set `FIRST_RUN_COMBINED_OUT` to a fresh directory path.
+To rerun the CI combine script locally when `results/combined` already exists, set `FIRST_RUN_COMBINED_OUT` to a fresh directory path. To check a required OS set without writing a card, add `--all-platforms` or `--expect-platforms darwin,linux,win32` to `inspect` (missing expected platforms report `unverified` and exit 3; receipts outside the expected set exit 2).
 
 | Exit | Meaning |
 | --- | --- |

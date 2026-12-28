@@ -11,7 +11,7 @@ const help = `FirstRun Card   •   documented first actions, measured in a real
   first-run-card install-browser
   first-run-card run RECIPE [--out NEW_DIRECTORY]
   first-run-card combine RECEIPT.json [RECEIPT.json ...] [--out NEW_DIRECTORY]
-  first-run-card inspect RECEIPT.json [RECEIPT.json ...] [--json]
+  first-run-card inspect RECEIPT.json [RECEIPT.json ...] [--json] [--expect-platforms LIST | --all-platforms]
   first-run-card --version
 
 With a source checkout, use node bin/first-run-card.mjs in place of first-run-card.
@@ -30,6 +30,8 @@ inspect reads one to three receipts without writing files and checks the rows
 that were supplied (not missing operating systems). It prints a compact summary,
 or the full card with --json. Its status exit codes match combine: 0, 1 or 3.
 Invalid arguments or unreadable/invalid receipts exit 2 with empty stdout.
+With --expect-platforms (comma-separated darwin,linux,win32) or --all-platforms,
+inspect checks that expected set instead of only supplied operating systems.
 
 Exit codes   0 passed   1 workflow failed   2 input/setup error   3 incomplete
 `;
@@ -94,21 +96,50 @@ async function readReceipt(file) {
   }
 }
 
+const ALL_PLATFORMS = ['darwin', 'linux', 'win32'];
+
 function parseInspectArguments(args) {
   let json = false;
+  let platformSpec = null;
+  let allPlatforms = false;
   const files = [];
-  for (const arg of args) {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
     if (arg === '--json') {
       if (json) throw new Error('Supply --json at most once.');
       json = true;
+    } else if (arg === '--all-platforms') {
+      if (allPlatforms) throw new Error('Supply --all-platforms at most once.');
+      allPlatforms = true;
+    } else if (arg === '--expect-platforms') {
+      if (platformSpec !== null) throw new Error('Supply --expect-platforms at most once.');
+      platformSpec = args[++i];
+      if (!platformSpec || platformSpec.startsWith('-')) {
+        throw new Error('Supply a comma-separated platform list after --expect-platforms.');
+      }
     } else if (arg.startsWith('-')) {
-      throw new Error('inspect accepts only receipt paths and optional --json; it does not write files.');
+      throw new Error('inspect accepts receipt paths, --json and platform expectation flags only.');
     } else {
       files.push(arg);
     }
   }
+  if (allPlatforms && platformSpec !== null) {
+    throw new Error('Use either --all-platforms or --expect-platforms, not both.');
+  }
+  let expectedPlatforms;
+  if (allPlatforms) {
+    expectedPlatforms = [...ALL_PLATFORMS];
+  } else if (platformSpec !== null) {
+    const requested = platformSpec.split(',').map(part => part.trim());
+    if (requested.some(part => !ALL_PLATFORMS.includes(part))
+        || new Set(requested).size !== requested.length) {
+      throw new Error('Platform list must contain unique names from darwin, linux, win32.');
+    }
+    const set = new Set(requested);
+    expectedPlatforms = ALL_PLATFORMS.filter(platform => set.has(platform));
+  }
   if (files.length < 1 || files.length > 3) throw new Error('inspect needs one to three receipt files.');
-  return { files, json };
+  return { files, json, expectedPlatforms };
 }
 
 async function writeBundle(out, name, build) {
@@ -160,12 +191,12 @@ async function main([command, ...args]) {
     return process.exitCode || 0;
   }
   if (command === 'inspect') {
-    const { files, json } = parseInspectArguments(args);
+    const { files, json, expectedPlatforms: specified } = parseInspectArguments(args);
     const receipts = [];
     for (const file of files) receipts.push(await readReceipt(file));
     const { makeCard } = await import('../src/report.mjs');
     const supplied = new Set(receipts.map(receipt => receipt?.platform));
-    const expectedPlatforms = ['darwin', 'linux', 'win32'].filter(platform => supplied.has(platform));
+    const expectedPlatforms = specified ?? ALL_PLATFORMS.filter(platform => supplied.has(platform));
     const card = makeCard(receipts, { expectedPlatforms });
     const output = json ? card : {
       schemaVersion: card.schemaVersion,
