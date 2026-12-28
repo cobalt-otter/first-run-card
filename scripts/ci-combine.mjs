@@ -1,6 +1,9 @@
 import { existsSync, readFileSync, appendFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+
+const cli = fileURLToPath(new URL('../bin/first-run-card.mjs', import.meta.url));
 
 const paths = [];
 for (const platform of ['darwin', 'linux', 'win32']) {
@@ -13,8 +16,8 @@ for (const platform of ['darwin', 'linux', 'win32']) {
   paths.push(path);
 }
 if (paths.length === 0) throw new Error('No matrix receipts arrived. See the Measure jobs for setup failures.');
-const output = join('results', 'combined');
-const run = spawnSync(process.execPath, ['bin/first-run-card.mjs', 'combine', ...paths, '--out', output], {
+const output = process.env.FIRST_RUN_COMBINED_OUT || join('results', 'combined');
+const run = spawnSync(process.execPath, [cli, 'combine', ...paths, '--out', output], {
   stdio: 'inherit', timeout: 30_000, shell: false
 });
 const markdown = join(output, 'card.md');

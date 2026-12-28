@@ -54,6 +54,8 @@ node bin/first-run-card.mjs combine results/first/receipt.json --out results/par
 
 本地验证通过或汇总中所有系统均通过时返回 0。实测失败返回 1。配方修订标识不一致，或参数、输入、输出出错时返回 2。结果为跳过或未验证时返回 3。项目中的 macOS 样例来自 v1.0.0，验证当前版本时请重新生成记录。
 
+合并前也可以只读核验记录，不会创建任何文件：`first-run-card inspect 文件.json [文件.json ...]` 只评估所给 1–3 条记录里出现的操作系统（因此单独一条通过的 macOS 记录会返回 0；跨三平台完整性仍由 `combine` 检查），加 `--json` 输出完整卡片 JSON。输入或参数错误返回 2 且 stdout 为空。本地重跑 `scripts/ci-combine.mjs` 时可通过 `FIRST_RUN_COMBINED_OUT` 指定新的输出目录，避免与已有目录冲突。
+
 ## 测量边界与排错
 
 - 四个阶段依次是依赖发现（5 秒）、校验并准备副本（5 秒）、浏览器和页面就绪（18 秒）、完成首次操作（8 秒）。某一阶段失败后，后续阶段会标记为跳过。卡片包含具体步骤、耗时、运行环境和可用的 CI 链接。

@@ -60,6 +60,15 @@ node bin/first-run-card.mjs combine results/first/receipt.json --out results/par
 
 The v1.0.0 examples show historical macOS measurements. Generate fresh receipts for the current recipe revision. [Positive example](examples/macos/demo-pass/card.md) · [Negative example](examples/macos/demo-fail/card.md) · [SubmitCheck example](examples/macos/submitcheck-v0.1/card.md)
 
+Before combining, you can validate and inspect receipts without creating any files. `inspect` evaluates only the operating systems present in the 1–3 supplied files (so one valid macOS receipt passes on its own; cross-OS completeness is `combine`'s job). Pass `--json` for the full card JSON instead of the compact summary. Invalid files or flags exit 2 with empty stdout.
+
+```sh
+node bin/first-run-card.mjs inspect results/first/receipt.json
+node bin/first-run-card.mjs inspect results/first/receipt.json --json
+```
+
+To rerun the CI combine script locally when `results/combined` already exists, set `FIRST_RUN_COMBINED_OUT` to a fresh directory path. To check a required OS set without writing a card, add `--all-platforms` or `--expect-platforms darwin,linux,win32` to `inspect` (missing expected platforms report `unverified` and exit 3; receipts outside the expected set exit 2).
+
 | Exit | Meaning |
 | --- | --- |
 | 0 | The local row passed, or every expected combined row passed |
